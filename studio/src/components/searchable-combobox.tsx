@@ -34,6 +34,10 @@ type Props = {
   footer?: React.ReactNode;
   /** Show explicit search affordance (focuses filter input) */
   showSearchButton?: boolean;
+  /** Allow Enter / click to commit a value that is not in `options` (typed project). */
+  allowCustomValue?: boolean;
+  /** Label for the custom-value row; receives the trimmed query. */
+  customValueLabel?: (query: string) => string;
 };
 
 const ROW_H = 36;
@@ -54,6 +58,8 @@ export function SearchableCombobox({
   listMaxHeight = 280,
   footer,
   showSearchButton = true,
+  allowCustomValue = false,
+  customValueLabel = (q) => `Use “${q}”`,
 }: Props) {
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -66,6 +72,12 @@ export function SearchableCombobox({
 
   const selected = options.find((o) => o.value === value);
   const filtered = useMemo(() => filterOptions(options, query), [options, query]);
+  const trimmedQuery = query.trim();
+  const showCustom =
+    allowCustomValue &&
+    trimmedQuery.length > 0 &&
+    !options.some((o) => o.value === trimmedQuery || o.label === trimmedQuery);
+  const displayLabel = selected?.label ?? (value ? value : placeholder);
 
   const useVirtual = filtered.length > 80;
   const visibleCount = Math.ceil(listMaxHeight / ROW_H) + VIRTUAL_PAD;
@@ -104,12 +116,24 @@ export function SearchableCombobox({
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [query]);
 
+  const commitCustom = () => {
+    if (!showCustom) return;
+    onValueChange(trimmedQuery);
+    close();
+  };
+
   const selectIndex = (idx: number) => {
-    const opt = filtered[idx];
+    if (showCustom && idx === 0) {
+      commitCustom();
+      return;
+    }
+    const opt = filtered[showCustom ? idx - 1 : idx];
     if (!opt) return;
     onValueChange(opt.value);
     close();
   };
+
+  const totalSelectable = filtered.length + (showCustom ? 1 : 0);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!open) {
@@ -126,7 +150,7 @@ export function SearchableCombobox({
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
+      setActiveIndex((i) => Math.min(i + 1, Math.max(totalSelectable - 1, 0)));
       return;
     }
     if (e.key === "ArrowUp") {
@@ -136,6 +160,11 @@ export function SearchableCombobox({
     }
     if (e.key === "Enter") {
       e.preventDefault();
+      if (totalSelectable === 0 && allowCustomValue && trimmedQuery) {
+        onValueChange(trimmedQuery);
+        close();
+        return;
+      }
       selectIndex(activeIndex);
     }
   };
@@ -165,7 +194,7 @@ export function SearchableCombobox({
         onClick={() => !disabled && setOpen((o) => !o)}
       >
         <span className="min-w-0 truncate">
-          {loading ? "Loading…" : selected?.label ?? placeholder}
+          {loading ? "Loading…" : displayLabel}
         </span>
         {loading ? (
           <Loader2 className="h-3 w-3 shrink-0 animate-spin opacity-70" />
@@ -215,15 +244,39 @@ export function SearchableCombobox({
             style={{ maxHeight: listMaxHeight }}
             onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
           >
-            {filtered.length === 0 ? (
+            {showCustom ? (
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                className={cn(
+                  "mb-1 flex w-full flex-col rounded px-2 py-1.5 text-left text-xs",
+                  activeIndex === 0 && "bg-[var(--color-accent)]",
+                )}
+                onMouseEnter={() => setActiveIndex(0)}
+                onClick={() => commitCustom()}
+              >
+                <span className="truncate font-medium">{customValueLabel(trimmedQuery)}</span>
+                <span className="truncate text-[10px] text-[var(--color-muted-foreground)]">
+                  Type a project name and press Enter
+                </span>
+              </button>
+            ) : null}
+
+            {filtered.length === 0 && !showCustom ? (
               <p className="px-2 py-3 text-xs text-[var(--color-muted-foreground)]">
-                {loading ? "Loading…" : emptyMessage}
+                {loading
+                  ? "Loading…"
+                  : allowCustomValue
+                    ? "Type a project name and press Enter"
+                    : emptyMessage}
               </p>
-            ) : useVirtual ? (
+            ) : filtered.length === 0 ? null : useVirtual ? (
               <div style={{ height: totalHeight, position: "relative" }}>
                 {slice.map((opt, i) => {
                   const idx = startIdx + i;
-                  const active = idx === activeIndex;
+                  const selectableIdx = idx + (showCustom ? 1 : 0);
+                  const active = selectableIdx === activeIndex;
                   const selectedRow = opt.value === value;
                   return (
                     <button
@@ -237,8 +290,8 @@ export function SearchableCombobox({
                         selectedRow && "font-medium",
                       )}
                       style={{ top: idx * ROW_H, height: ROW_H }}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onClick={() => selectIndex(idx)}
+                      onMouseEnter={() => setActiveIndex(selectableIdx)}
+                      onClick={() => selectIndex(selectableIdx)}
                     >
                       <span className="flex items-center gap-1 truncate">
                         {selectedRow ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : null}
@@ -255,8 +308,9 @@ export function SearchableCombobox({
               </div>
             ) : (
               filtered.map((opt, idx) => {
+                const selectableIdx = idx + (showCustom ? 1 : 0);
                 const selectedRow = opt.value === value;
-                const active = idx === activeIndex;
+                const active = selectableIdx === activeIndex;
                 return (
                   <button
                     key={opt.value}
@@ -268,8 +322,8 @@ export function SearchableCombobox({
                       active && "bg-[var(--color-accent)]",
                       selectedRow && "font-medium",
                     )}
-                    onMouseEnter={() => setActiveIndex(idx)}
-                    onClick={() => selectIndex(idx)}
+                    onMouseEnter={() => setActiveIndex(selectableIdx)}
+                    onClick={() => selectIndex(selectableIdx)}
                   >
                     <span className="flex items-center gap-1 truncate">
                       {selectedRow ? <Check className="h-3 w-3 shrink-0 text-emerald-600" /> : null}

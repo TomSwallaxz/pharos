@@ -18,7 +18,15 @@ export function ClusterSelector({ className }: { className?: string }) {
       authenticatedClusters.map((c) => ({
         value: c.id,
         label: c.displayName + (c.studioManaged ? " (Studio)" : ""),
-        description: `${c.server}${c.contextCount > 1 ? ` · ${c.contextCount} contexts` : ""} · authenticated`,
+        description: [
+          c.server,
+          c.studioManaged ? "Studio credentials" : "kubeconfig",
+          `MCP source=${c.routingSource || "(default)"}`,
+          c.contextCount > 1 ? `${c.contextCount} contexts` : null,
+          "authenticated",
+        ]
+          .filter(Boolean)
+          .join(" · "),
       })),
     [authenticatedClusters],
   );
@@ -78,17 +86,19 @@ export function ProjectSelector({ className }: { className?: string }) {
         onValueChange={setNamespace}
         options={options}
         placeholder="Select project…"
-        searchPlaceholder="Search projects & namespaces…"
+        searchPlaceholder="Search or type a project name…"
         disabled={!clusterAuthenticated || namespacesLoading}
         loading={namespacesLoading}
         error={namespacesError}
         emptyMessage="No projects loaded"
+        allowCustomValue
+        customValueLabel={(q) => `Use project “${q}”`}
         footer={
           namespaces.length > 0
             ? `${namespaces.length} accessible · selected: ${projectDisplayLabel(
                 isAllProjects(displayValue) ? ALL_PROJECTS : displayValue,
               )}`
-            : undefined
+            : "Type a project name if the list is empty (OpenShift Projects-only RBAC)"
         }
       />
       <Button

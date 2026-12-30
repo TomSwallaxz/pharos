@@ -269,7 +269,12 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
         }
       } else if (data && typeof data === "object" && "code" in data) {
         const d = data as { error?: string; message?: string; code?: string };
-        setNamespacesError(d.error ?? d.message ?? String(d.code));
+        const base = d.error ?? d.message ?? String(d.code);
+        setNamespacesError(
+          d.code === "forbidden"
+            ? `${base} Type a project name in the Project selector (OpenShift may allow Projects but not Namespace list).`
+            : base,
+        );
         setNamespaces([]);
         if (d.code === "authentication_failed") {
           clearInvestigationState();

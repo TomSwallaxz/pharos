@@ -110,4 +110,44 @@ describe("cluster-groups", () => {
     const b = clusterGroupId(normalizeServerUrl(EXAMPLE_SERVER), USER);
     assert.equal(a, b);
   });
+
+  it("keeps Studio-managed connect separate from kubeconfig user on same server", () => {
+    // Intentional credential isolation: Studio Connect uses userIdentity
+    // `studio:<name>`, so the same API server can appear twice in inventory
+    // (kubeconfig row + Studio row). Prefer the "(Studio)" entry for routingSource.
+    const groups = buildClusterGroups({
+      kubeClusters: [{ name: EXAMPLE_CLUSTER, server: EXAMPLE_SERVER }],
+      kubeContexts: [
+        { name: "ctx-a", cluster: EXAMPLE_CLUSTER, user: USER },
+      ],
+      currentContext: undefined,
+      k8sSources: [
+        {
+          name: "kubernetes",
+          adapter: "kubernetes",
+          capabilities: [],
+          state: "configured",
+          connection: "unconnected",
+        },
+        {
+          name: "rdu3",
+          adapter: "kubernetes",
+          capabilities: [],
+          state: "configured",
+          connection: "connected",
+        },
+      ],
+      defaultK8sName: "kubernetes",
+      studioClusters: [
+        { name: "rdu3", displayName: "rdu3", server: EXAMPLE_SERVER },
+      ],
+    });
+    assert.equal(groups.length, 2);
+    const studio = groups.find((g) => g.studioManaged);
+    const kube = groups.find((g) => !g.studioManaged);
+    assert.ok(studio);
+    assert.ok(kube);
+    assert.equal(studio!.routingSource, "rdu3");
+    assert.notEqual(studio!.id, kube!.id);
+  });
 });

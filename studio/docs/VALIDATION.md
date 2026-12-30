@@ -56,6 +56,21 @@ The Pharos Python client can fail with `SSLCertVerificationError` against some O
 
 **Studio mitigation:** Connect Cluster path augments kubeconfig with cluster CA (from kubeconfig or TLS handshake) before `connect_cluster`.
 
+### OpenShift Projects vs core Namespaces (RBAC)
+
+Some hub users can `oc get projects` / `list project.openshift.io` but **cannot** `list namespaces` (core API 403).
+
+- **Pharos:** `list_namespaces` falls back to OpenShift Projects when core Namespace list returns 403, returning the same `List[str]` of accessible project names.
+- **Studio:** Project combobox allows typing a project name even when discovery fails; All Projects still requires a loaded list.
+
+### Duplicate inventory rows for the same API server
+
+Studio groups by **API server + credential identity**. A kubeconfig user and a Studio Connect entry for the same server use different identities (`kubeconfig user` vs `studio:<name>`), so **two inventory rows can appear** (credential isolation by design).
+
+- Prefer the row labeled **(Studio)** after Connect — its `routingSource` is the explicit Pharos source name (e.g. `rdu3`).
+- The kubeconfig row may show `routingSource` empty (`""` = Pharos default kubernetes instance).
+- Merging those rows automatically needs a product decision (shared vs isolated credentials); not changed in V01.
+
 ### Default source discovery
 
 `list_sources` enumerates kubeconfig contexts as kubernetes sources. Studio groups by API server + user instead of listing every namespace-scoped context as a separate “cluster.”

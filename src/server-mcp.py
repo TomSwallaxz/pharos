@@ -1517,12 +1517,61 @@ async def probe_cluster_auth(source: str = "") -> Dict[str, Any]:
         }
 
 
+async def _list_openshift_project_names(
+    clients: Any,
+) -> Optional[List[str]]:
+    """List OpenShift Project names when core Namespace list is forbidden.
+
+    Returns sorted names on success, ``None`` when Projects API is unavailable
+    (non-OpenShift / 404) or also forbidden — caller keeps the original error.
+    """
+    try:
+        _ro = ReadOnlyK8sClient.wrap(clients.custom_api)
+        resp = await k8s_call(
+            _ro.list_cluster_custom_object,
+            group="project.openshift.io",
+            version="v1",
+            plural="projects",
+        )
+    except ApiException as e:
+        if e.status in (403, 404):
+            logger.info(
+                "OpenShift projects fallback unavailable (HTTP %s)", e.status,
+            )
+            return None
+        logger.warning(
+            "OpenShift projects fallback failed (HTTP %s): %s",
+            e.status, e.reason,
+        )
+        return None
+    except Exception as e:
+        logger.warning("OpenShift projects fallback failed: %s", e)
+        return None
+
+    items = (resp or {}).get("items") or []
+    names = sorted(
+        {
+            meta.get("name")
+            for it in items
+            if isinstance(it, dict)
+            for meta in [it.get("metadata") or {}]
+            if isinstance(meta, dict) and meta.get("name")
+        }
+    )
+    return names
+
+
 @mcp.tool()
 async def list_namespaces(
     source: str = "", skip_cache: bool = False,
 ) -> Union[List[str], Dict[str, Any]]:
     """
     List all namespaces in the Kubernetes cluster.
+
+    On OpenShift, if listing core Namespaces returns 403 but the caller can
+    list ``project.openshift.io/v1`` Projects, those project names are returned
+    instead (same ``List[str]`` shape) so Studio and MCP clients can still
+    populate project selectors.
 
     Args:
         source: Kubernetes instance name (default "" = the default cluster).
@@ -1574,6 +1623,20 @@ async def list_namespaces(
             return ns_names
 
         except ApiException as e:
+            if e.status == 403:
+                projects = await _list_openshift_project_names(_clients)
+                if projects is not None:
+                    if _cache_key not in _disconnected_instances:
+                        _namespace_cache[_cache_key] = {
+                            "namespaces": projects,
+                            "timestamp": time.time(),
+                        }
+                        _k8s_conn_state[_cache_key] = "connected"
+                    logger.info(
+                        "core Namespace list forbidden; returned %s OpenShift projects",
+                        len(projects),
+                    )
+                    return projects
             result = _api_exception_to_auth_result(e, _cache_key, _resolved_source)
             result["error"] = result.pop("message", str(e.reason))
             return result

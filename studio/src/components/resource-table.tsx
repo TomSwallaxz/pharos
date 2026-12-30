@@ -10,7 +10,7 @@ export type Column<T> = {
 type Props<T> = {
   columns: Column<T>[];
   rows: T[];
-  rowKey: (row: T) => string;
+  rowKey: (row: T, index: number) => string;
   selectedKey?: string;
   onSelect?: (row: T) => void;
   emptyMessage?: string;
@@ -53,8 +53,8 @@ export function ResourceTable<T>({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const key = rowKey(row);
+          {rows.map((row, index) => {
+            const key = rowKey(row, index);
             const selected = key === selectedKey;
             return (
               <tr

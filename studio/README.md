@@ -92,9 +92,11 @@ Each investigation page documents required inputs, Pharos tools used, how to rea
 
 ## Known limitations (V01)
 
-- Execution metrics on Overview are **session-only** (honest aggregates, not server telemetry).
+- Overview shows investigation shortcuts and advanced MCP status JSON; it does **not** yet aggregate session History metrics.
+- Execution History is **session-only**, records Playground + guided calls (not Explorer/Pipelines), and has no copy/rerun yet.
 - `connect_cluster` credential files live on the **Pharos host**; the browser never stores kubeconfig or tokens.
-- Multi-cluster UX depends on Pharos `list_sources` / `connect_cluster`; stale kubeconfig contexts appear as `unconnected` until probed.
+- Multi-cluster UX depends on Pharos `list_sources` / `connect_cluster`; the same API server can appear twice (kubeconfig vs **Studio** credentials)—prefer the **(Studio)** row after Connect.
+- On OpenShift, if core Namespace list is forbidden, Pharos `list_namespaces` falls back to Projects; you can also type a project name in the selector.
 - When KubeArchive is disabled, historical pipeline logs may be missing; RCA may be incomplete (Studio shows Pharos payloads as-is).
 - No embedded AI chat agent in V01.
 

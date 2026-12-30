@@ -205,7 +205,7 @@ export function ExplorerPage() {
         <ResourceTable<PodRow>
           loading={loading}
           rows={rows as PodRow[]}
-          rowKey={(r) => r.name ?? String(Math.random())}
+          rowKey={(r, i) => `${String(r.name ?? "row")}-${String((r as { namespace?: string }).namespace ?? "")}-${i}`}
           selectedKey={selectedName ?? undefined}
           onSelect={(r) =>
             r.name && void loadDetail(r.name, "pod", r.namespace ?? (allProjects ? undefined : namespace))
@@ -226,7 +226,7 @@ export function ExplorerPage() {
         <ResourceTable<DepRow>
           loading={loading}
           rows={rows as DepRow[]}
-          rowKey={(r) => r.name ?? String(Math.random())}
+          rowKey={(r, i) => `${String(r.name ?? "row")}-${String((r as { namespace?: string }).namespace ?? "")}-${i}`}
           selectedKey={selectedName ?? undefined}
           onSelect={(r) =>
             r.name &&
@@ -246,7 +246,7 @@ export function ExplorerPage() {
         <ResourceTable<PrRow>
           loading={loading}
           rows={rows as PrRow[]}
-          rowKey={(r) => r.name ?? String(Math.random())}
+          rowKey={(r, i) => `${String(r.name ?? "row")}-${String((r as { namespace?: string }).namespace ?? "")}-${i}`}
           selectedKey={selectedName ?? undefined}
           onSelect={(r) =>
             r.name &&
@@ -269,7 +269,7 @@ export function ExplorerPage() {
         <ResourceTable<TrRow>
           loading={loading}
           rows={rows as TrRow[]}
-          rowKey={(r) => r.name ?? String(Math.random())}
+          rowKey={(r, i) => `${String(r.name ?? "row")}-${String((r as { namespace?: string }).namespace ?? "")}-${i}`}
           selectedKey={selectedName ?? undefined}
           onSelect={(r) => r.name && void loadDetail(r.name, "taskrun")}
           columns={[

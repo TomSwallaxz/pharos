@@ -62,8 +62,8 @@ Studio adds: discovery, context selection, tool execution, presentation of Pharo
 
 ### 3. Dynamic project discovery
 
-- **Done (partial):** namespace selector driven by `list_namespaces`
-- **Next:** surface explicit errors when result is `[]` (RBAC vs TLS vs truly empty); optional filter/search
+- **Done (partial):** namespace/project selector driven by `list_namespaces` (OpenShift Projects fallback on core Namespace 403); searchable combobox + typed project names when the list is empty/forbidden
+- **Next:** surface clearer empty-`[]` copy when discovery succeeds with zero projects (RBAC vs truly empty); prefer Studio-managed inventory row when duplicates exist for the same API server
 
 ### 4. Contextual tool execution
 

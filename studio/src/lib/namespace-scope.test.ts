@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   ALL_PROJECTS,
+  canUseCustomProject,
   filterOptions,
   flattenRecentPipelineRuns,
   isAllProjects,
@@ -29,10 +30,16 @@ describe("namespace-scope", () => {
     if (m.ok) assert.equal(m.namespace, "dno--pipeline");
   });
 
-  it("validates project selection against loaded list", () => {
+  it("validates project selection (All Projects needs list; typed names allowed)", () => {
     assert.equal(isValidProjectSelection(ALL_PROJECTS, ["a", "b"]), true);
+    assert.equal(isValidProjectSelection(ALL_PROJECTS, []), false);
     assert.equal(isValidProjectSelection("a", ["a", "b"]), true);
-    assert.equal(isValidProjectSelection("missing", ["a"]), false);
+    assert.equal(isValidProjectSelection("typed-by-hand", []), true);
+    assert.equal(isValidProjectSelection("typed-by-hand", ["a"]), true);
+    assert.equal(isValidProjectSelection("", []), false);
+    assert.equal(canUseCustomProject("dno--jenkins"), true);
+    assert.equal(canUseCustomProject("  "), false);
+    assert.equal(canUseCustomProject(ALL_PROJECTS), false);
   });
 
   it("flattens list_recent_pipeline_runs map", () => {

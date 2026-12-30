@@ -57,7 +57,15 @@ export function namespaceToolMode(
 export function isValidProjectSelection(namespace: string, namespaces: string[]): boolean {
   if (!namespace) return false;
   if (isAllProjects(namespace)) return namespaces.length > 0;
-  return namespaces.includes(namespace);
+  // Allow typed project names even when list_namespaces failed (OpenShift
+  // Projects-only RBAC) or the name is not yet in the cached list.
+  return namespace.trim().length > 0;
+}
+
+/** True when the query can be used as a custom project name (not All Projects). */
+export function canUseCustomProject(query: string): boolean {
+  const q = query.trim();
+  return q.length > 0 && q !== ALL_PROJECTS;
 }
 
 export function flattenRecentPipelineRuns(data: unknown): Array<Record<string, unknown>> {
